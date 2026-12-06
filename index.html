@@ -177,13 +177,13 @@ $('connectGame').onclick=()=>{
  if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
  try{
   if(peer){try{peer.destroy()}catch(e){}}
-  gameConn=null;setGameStatus('CONECTANDO AO SERVIDOR…');
-  peer=new Peer(undefined,{debug:1,secure:true,host:'0.peerjs.com',port:443,path:'/',key:'peerjs'});
-  peer.on('open',()=>connectToBound());
+  gameConn=null;setGameStatus('⭐ ABRINDO SERVIDOR DE CONEXÃO…');
+  peer=new Peer(undefined,{debug:2,secure:true,host:'0.peerjs.com',port:443,path:'/'});
+  peer.on('open',id=>{setGameStatus('✓ SERVIDOR PRONTO • PROCURANDO CHAVE '+roomCode+' ⭐');connectToBound()});
   peer.on('error',e=>{
    console.error('LSVR PeerJS:',e);
    if(e?.type==='peer-unavailable'&&peer?.open&&connectAttempt<7){connectAttempt++;setTimeout(connectToBound,700)}
-   else if(e?.type!=='peer-unavailable')setGameStatus('ERRO DE REDE: '+(e?.type||'PeerJS')+' • confira a internet');
+   else if(e?.type!=='peer-unavailable')setGameStatus('ERRO NO SERVIDOR: '+(e?.type||'PeerJS')+' • feche e reabra os dois sites');
   });
   peer.on('disconnected',()=>{setGameStatus('SERVIDOR DESCONECTADO • RECONECTANDO…');try{peer.reconnect()}catch(e){}});
  }catch(e){setGameStatus('NÃO FOI POSSÍVEL CONECTAR: '+e.message)}
