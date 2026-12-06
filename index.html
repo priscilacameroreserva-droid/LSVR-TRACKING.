@@ -41,12 +41,40 @@ async function loadModel(){
  return await vision.PoseLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45});
 }
 async function start(){
+ $('startBtn').disabled=true;
  try{
- $('startBtn').disabled=true;$('camStatus').textContent='CARREGANDO MODELO…';
- if(!landmarker){try{landmarker=await loadModel()}catch(e){console.warn('GPU indisponível, tentando CPU',e);const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');const fs=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await vision.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1})}}
- baseBody=null;smoothMove={x:0,z:0};stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
- video.srcObject=stream;await video.play();resize();$('placeholder').classList.add('hidden');running=true;$('stopBtn').disabled=false;$('camStatus').textContent='PROCURANDO CORPO INTEIRO…';frames=0;fpsTime=performance.now();requestAnimationFrame(loop);
- }catch(e){$('camStatus').textContent='NÃO FOI POSSÍVEL INICIAR';$('startBtn').disabled=false;alert('Não consegui iniciar a câmera/modelo. Permita o acesso à câmera e abra o site pelo endereço HTTPS. Detalhe: '+e.message)}
+  $('camStatus').textContent='SOLICITANDO CÂMERA…';
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Navegador sem acesso à câmera. Abra o site HTTPS no Chrome.');
+  if(!stream){
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}}})}
+   catch(firstError){console.warn('Tentando câmera com configuração simples',firstError);stream=await navigator.mediaDevices.getUserMedia({audio:false,video:true})}
+  }
+  video.srcObject=stream;
+  await new Promise((resolve,reject)=>{
+   if(video.readyState>=2){resolve();return}
+   const timer=setTimeout(()=>reject(new Error('A câmera abriu, mas o vídeo não iniciou. Feche outros aplicativos que usam a câmera e tente novamente.')),10000);
+   video.onloadedmetadata=()=>{clearTimeout(timer);resolve()};
+   video.onerror=()=>{clearTimeout(timer);reject(new Error('O navegador não conseguiu iniciar o vídeo da câmera.'))};
+  });
+  await video.play();resize();$('placeholder').classList.add('hidden');
+  $('camStatus').textContent='CÂMERA ATIVA • CARREGANDO MODELO…';
+  if(!landmarker){
+   try{landmarker=await loadModel()}
+   catch(gpuError){
+    console.warn('GPU falhou; tentando CPU',gpuError);
+    const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const fs=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    landmarker=await vision.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45});
+   }
+  }
+  baseBody=null;smoothMove={x:0,z:0};running=true;$('stopBtn').disabled=false;
+  $('camStatus').textContent='PROCURANDO CORPO INTEIRO…';frames=0;fpsTime=performance.now();requestAnimationFrame(loop);
+ }catch(e){
+  console.error('Falha ao iniciar LSVR:',e);
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  video.srcObject=null;$('placeholder').classList.remove('hidden');$('camStatus').textContent='FALHA AO INICIAR';$('startBtn').disabled=false;
+  alert('Não consegui iniciar: '+(e.message||String(e))+'\n\nConfira a permissão da câmera, feche outros aplicativos que usam a câmera e abra o site HTTPS no Chrome.');
+ }
 }
 function loop(now){
  if(!running)return;
