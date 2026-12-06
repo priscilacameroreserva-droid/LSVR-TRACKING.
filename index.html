@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070b18">
+<title>LSVR Tracking</title>
+<style>
+:root{color-scheme:dark;--cyan:#42eaff;--purple:#9d72ff;--bg:#070b18}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#17254a 0,#070b18 55%);color:#f4f7ff;font:15px system-ui,Arial;min-height:100vh}
+header{padding:22px 18px 12px;text-align:center}header .logo{font-size:12px;letter-spacing:5px;color:var(--cyan);font-weight:800}h1{font-size:clamp(28px,8vw,42px);margin:8px 0 4px;letter-spacing:2px}header p{margin:0;color:#aab7d5}
+main{width:min(920px,100%);margin:auto;padding:12px 16px 40px}.panel{background:#101a30d9;border:1px solid #3c5c88;border-radius:20px;padding:17px;margin:12px 0;box-shadow:0 10px 40px #0006}
+h2{font-size:18px;margin:0 0 12px}.muted{color:#aebbd5;line-height:1.5}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:1px solid #52739d;background:#172a49;color:white;padding:14px 12px;border-radius:13px;font-weight:750;font-size:14px;cursor:pointer}
+button.primary{background:linear-gradient(120deg,#087eaa,#6444b5);border-color:#68eaff}button:disabled{opacity:.45}
+.status{font-size:13px;color:#9eeeff;margin-top:10px;min-height:18px}
+#visor{display:none}.lenses{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:#000;padding:6px;border-radius:18px;overflow:hidden}
+.lens{height:min(54vh,420px);min-height:230px;position:relative;overflow:hidden;border-radius:44% / 12%;background:radial-gradient(ellipse at 50% 38%,#233d65 0,#101a34 52%,#050812 100%)}
+.scene{position:absolute;inset:0;transform:perspective(500px) rotateX(0deg) rotateY(0deg);transform-origin:center;transition:transform .08s linear}
+.stars{position:absolute;inset:0;background-image:radial-gradient(#a9f6ff 1px,transparent 1.5px),radial-gradient(#9d72ff 1px,transparent 1.5px);background-size:73px 83px,113px 97px;background-position:0 0,32px 41px;opacity:.7}
+.horizon{position:absolute;left:-50%;right:-50%;bottom:12%;height:1px;background:#42eaff;box-shadow:0 0 20px 4px #1685ff}
+.gridfloor{position:absolute;left:-80%;right:-80%;bottom:-35%;height:70%;background-image:linear-gradient(#38dfff66 1px,transparent 1px),linear-gradient(90deg,#38dfff66 1px,transparent 1px);background-size:34px 34px;transform:perspective(170px) rotateX(58deg);mask-image:linear-gradient(transparent,#000)}
+.core{position:absolute;left:50%;top:47%;width:75px;height:75px;border:2px solid #61edff;border-radius:22px;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 28px #28cfff,inset 0 0 20px #8c55ff88}
+.core:after{content:"";position:absolute;inset:13px;border:1px solid #b48bff;border-radius:14px}
+.lenslabel{position:absolute;top:12px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:2px;color:#c8faff}
+#cameraBox{display:none}video{width:100%;max-height:48vh;object-fit:cover;background:#000;border-radius:14px;transform:scaleX(-1)}
+#handCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform:scaleX(-1)}
+.cameraWrap{position:relative}
+.metrics{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chip{border:1px solid #36577d;background:#0b1427;border-radius:999px;padding:7px 10px;font-size:12px;color:#bfefff}
+footer{text-align:center;color:#8292b2;font-size:12px;padding:10px 18px 30px}
+@media(max-width:420px){.actions{grid-template-columns:1fr}.lens{min-height:220px}}
+</style>
+</head>
+<body>
+<header><div class="logo">MOBILE VR EXPERIMENT</div><h1>LSVR TRACKING</h1><p>Seu laboratório VR para dois celulares</p></header>
+<main>
+<section class="panel" id="home">
+<h2>Escolha a função deste celular</h2>
+<p class="muted">Use o Moto G34 como visor no VR Box. No segundo aparelho, abra esta mesma página e escolha Câmera das mãos.</p>
+<div class="actions">
+<button class="primary" onclick="showMode('visor')">🥽 VISOR VR</button>
+<button onclick="showMode('camera')">✋ CÂMERA DAS MÃOS</button>
+</div>
+<div class="status" id="homeStatus">Sistema pronto para iniciar.</div>
+</section>
+<section class="panel" id="visor">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Visor estéreo</h2><button onclick="showMode('home')">Voltar</button></div>
+<p class="muted">Coloque o celular no VR Box na horizontal. Toque em ativar giroscópio e permita o sensor, se o navegador pedir.</p>
+<div class="lenses">
+<div class="lens"><div class="scene"><div class="stars"></div><div class="horizon"></div><div class="gridfloor"></div><div class="core"></div></div><div class="lenslabel">LSVR • ESQUERDO</div></div>
+<div class="lens"><div class="scene"><div class="stars"></div><div class="horizon"></div><div class="gridfloor"></div><div class="core"></div></div><div class="lenslabel">LSVR • DIREITO</div></div>
+</div>
+<div class="actions" style="margin-top:12px"><button class="primary" id="gyroBtn" onclick="enableGyro()">Ativar giroscópio</button><button onclick="toggleFullscreen()">Tela cheia</button></div>
+<div class="status" id="gyroStatus">Giroscópio desligado.</div>
+<div class="metrics"><span class="chip">Visão dupla 2D</span><span class="chip">Orientação 3DOF</span><span class="chip">Sem PC</span></div>
+</section>
+<section class="panel" id="cameraBox">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Câmera das mãos</h2><button onclick="stopCamera();showMode('home')">Voltar</button></div>
+<p class="muted">Aponte a câmera traseira para suas mãos, com boa iluminação. O reconhecimento é processado neste celular.</p>
+<div class="cameraWrap"><video id="video" autoplay playsinline muted></video><canvas id="handCanvas"></canvas></div>
+<div class="actions" style="margin-top:12px"><button class="primary" onclick="startCamera()">Iniciar câmera e rastreamento</button><button onclick="stopCamera()">Parar câmera</button></div>
+<div class="status" id="cameraStatus">Aguardando permissão da câmera.</div>
+<div class="metrics"><span class="chip" id="handsCount">Mãos: 0</span><span class="chip" id="pinchState">Pinça: não detectada</span></div>
+<p class="muted" style="font-size:12px">Nota: esta demonstração reconhece mãos localmente. Ainda não transmite os dados para o visor do outro celular.</p>
+</section>
+<section class="panel">
+<h2>Sobre esta versão</h2>
+<p class="muted">Esta é a primeira base funcional do LSVR Tracking: visor estéreo experimental com orientação do celular e teste de câmera/reconhecimento de mãos. O giroscópio fornece rotação (3DOF), não posição 6DOF. Para enviar o rastreamento entre dois celulares será necessário adicionar um canal de conexão entre eles.</p>
+</section>
+</main>
+<footer>LSVR TRACKING • Experimento independente • Feito para navegador móvel</footer>
+<script>
+const home=document.getElementById('home'),visor=document.getElementById('visor'),cameraBox=document.getElementById('cameraBox');
+function showMode(mode){home.style.display=mode==='home'?'block':'none';visor.style.display=mode==='visor'?'block':'none';cameraBox.style.display=mode==='camera'?'block':'none';if(mode==='home')stopCamera();}
+function toggleFullscreen(){const el=document.documentElement;if(!document.fullscreenElement){el.requestFullscreen?.().catch(()=>{});}else document.exitFullscreen?.();}
+let gyroOn=false;
+async function enableGyro(){
+ const status=document.getElementById('gyroStatus');
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+   const permission=await DeviceOrientationEvent.requestPermission();if(permission!=='granted')throw new Error('Permissão do sensor não concedida.');
+  }
+  window.addEventListener('deviceorientation',onOrientation,true);gyroOn=true;status.textContent='Giroscópio ativo. Mova a cabeça suavemente.';
+ }catch(e){status.textContent='Não foi possível ativar: '+e.message+' Verifique as permissões do navegador.';}
+}
+function onOrientation(e){
+ const yaw=Math.max(-25,Math.min(25,(e.gamma||0)*.55)),pitch=Math.max(-20,Math.min(20,(e.beta||0)*.25));
+ document.querySelectorAll('.scene').forEach((s,i)=>{const eye=i===0?-1:1;s.style.transform='perspective(500px) rotateX('+(-pitch)+'deg) rotateY('+(yaw+eye*1.2)+'deg)';});
+}
+let stream=null,raf=0,landmarker=null,visionReady=false;
+async function startCamera(){
+ const status=document.getElementById('cameraStatus'),video=document.getElementById('video');
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Câmera indisponível. Abra o site por HTTPS.');
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}});
+  video.srcObject=stream;await video.play();status.textContent='Câmera ligada. Carregando reconhecimento de mãos…';
+  if(!visionReady){
+   const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
+   const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+   landmarker=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});
+   visionReady=true;
+  }
+  status.textContent='Rastreamento ativo. Mostre as mãos para a câmera.';loopHands();
+ }catch(e){status.textContent='Erro: '+e.message;stopCamera();}
+}
+function loopHands(){
+ const video=document.getElementById('video'),canvas=document.getElementById('handCanvas'),ctx=canvas.getContext('2d');
+ if(!stream||!landmarker)return;
+ if(video.readyState>=2){
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  const result=landmarker.detectForVideo(video,performance.now());
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  let count=(result.landmarks||[]).length,pinch=false;
+  for(const hand of (result.landmarks||[])){
+   const links=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+   ctx.strokeStyle='#45edff';ctx.lineWidth=3;ctx.shadowColor='#45edff';ctx.shadowBlur=8;
+   for(const [a,b] of links){ctx.beginPath();ctx.moveTo(hand[a].x*canvas.width,hand[a].y*canvas.height);ctx.lineTo(hand[b].x*canvas.width,hand[b].y*canvas.height);ctx.stroke();}
+   ctx.fillStyle='#fff';for(const p of hand){ctx.beginPath();ctx.arc(p.x*canvas.width,p.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
+   const thumb=hand[4],index=hand[8],d=Math.hypot(thumb.x-index.x,thumb.y-index.y);if(d<.055)pinch=true;
+  }
+  document.getElementById('handsCount').textContent='Mãos: '+count;
+  document.getElementById('pinchState').textContent='Pinça: '+(pinch?'detectada':'não detectada');
+ }
+ raf=requestAnimationFrame(loopHands);
+}
+function stopCamera(){if(raf)cancelAnimationFrame(raf);raf=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}const v=document.getElementById('video');if(v)v.srcObject=null;}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCamera();});
+</script>
+</body>
+</html>
