@@ -134,7 +134,58 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 function stop(){running=false;if(screenWakeLock){screenWakeLock.release().catch(()=>{});screenWakeLock=null}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);$('placeholder').classList.remove('hidden');$('startBtn').disabled=false;$('stopBtn').disabled=true;$('camStatus').textContent='RASTREAMENTO PAUSADO';$('detected').textContent='—';$('points').textContent='0 / 33';$('fps').textContent='—'}
-let roomCode='';$('startBtn').onclick=start;$('stopBtn').onclick=stop;$('connectGame').onclick=()=>{const code=$('roomCode').value.trim();if(!/^\d{3}$/.test(code)){$('gameLinkStatus').textContent='DIGITE A CHAVE DE 3 NÚMEROS DO BOUND VR';return;}roomCode=code;$('gameLinkStatus').textContent='PROCURANDO BOUND VR • CHAVE '+code;try{peer?.destroy();gameConn=null;peer=new Peer();peer.on('open',()=>{gameConn=peer.connect('lsvr-game-'+code,{reliable:true});gameConn.on('open',()=>{$('gameLinkStatus').textContent='BOUND CONECTADO • INICIE O RASTREAMENTO';$('gameLinkStatus').classList.add('connected')});gameConn.on('error',e=>$('gameLinkStatus').textContent='ERRO: '+e.type);gameConn.on('close',()=>{$('gameLinkStatus').textContent='BOUND DESCONECTADO • CONFIRA A CHAVE';$('gameLinkStatus').classList.remove('connected')});});peer.on('error',e=>$('gameLinkStatus').textContent='FALHA: '+e.type)}catch(e){$('gameLinkStatus').textContent='NÃO FOI POSSÍVEL CONECTAR: '+e.message}};$('calBtn').onclick=()=>{baseBody=null;smoothMove={x:0,z:0};$('camStatus').textContent='CALIBRANDO — FIQUE NA POSIÇÃO INICIAL';setTimeout(()=>$('camStatus').textContent=running?'RASTREAMENTO ATIVO':'AGUARDANDO CÂMERA',1800)};
+let roomCode='',connectAttempt=0,connectTimer=null;
+function setGameStatus(message,connected=false){$('gameLinkStatus').textContent=message;$('gameLinkStatus').classList.toggle('connected',connected)}
+function connectToBound(){
+ if(!peer||!peer.open)return;
+ if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
+ if(gameConn){try{gameConn.close()}catch(e){}gameConn=null}
+ const target='lsvr-game-'+roomCode;
+ setGameStatus('LOCALIZANDO BOUND • CHAVE '+roomCode+' • TENTATIVA '+(connectAttempt+1));
+ const candidate=peer.connect(target,{reliable:true,serialization:'json'});
+ gameConn=candidate;
+ let opened=false;
+ candidate.on('open',()=>{opened=true;if(connectTimer){clearTimeout(connectTimer);connectTimer=null}connectAttempt=0;setGameStatus('BOUND CONECTADO • AGORA INICIE O RASTREAMENTO',true)});
+ candidate.on('error',e=>{
+  if(candidate!==gameConn)return;
+  if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
+  if(e?.type==='peer-unavailable'&&connectAttempt<7){
+   connectAttempt++;setGameStatus('CHAVE AINDA NÃO ENCONTRADA • TENTANDO NOVAMENTE…');
+   setTimeout(()=>{if(peer?.open&&!gameConn?.open)connectToBound()},700);
+  }else setGameStatus('FALHA NA CONEXÃO: '+(e?.type||'erro')+' • confira se a chave está ATIVA no BOUND');
+ });
+ candidate.on('close',()=>{if(candidate===gameConn){if(connectTimer){clearTimeout(connectTimer);connectTimer=null}setGameStatus('BOUND DESCONECTADO • TOQUE EM CONECTAR NOVAMENTE')}});
+ connectTimer=setTimeout(()=>{
+  if(!opened&&candidate===gameConn){
+   try{candidate.close()}catch(e){}
+   if(connectAttempt<7){connectAttempt++;setGameStatus('SEM RESPOSTA DO BOUND • TENTANDO NOVAMENTE…');setTimeout(()=>{if(peer?.open&&!gameConn?.open)connectToBound()},700)}
+   else setGameStatus('NÃO CONECTOU • confira a chave ativa e a internet nos dois celulares');
+  }
+ },6500);
+}
+$('startBtn').onclick=start;$('stopBtn').onclick=stop;
+$('connectGame').onclick=()=>{
+ const code=$('roomCode').value.replace(/\\D/g,'').slice(0,3);
+ $('roomCode').value=code;
+ if(!/^\\d{3}$/.test(code)){setGameStatus('DIGITE OS 3 NÚMEROS EXATAMENTE COMO APARECEM NO BOUND');return}
+ if(typeof Peer==='undefined'){setGameStatus('ERRO: PEERJS NÃO CARREGOU • ATUALIZE A PÁGINA');return}
+ roomCode=code;connectAttempt=0;
+ if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
+ try{
+  if(peer){try{peer.destroy()}catch(e){}}
+  gameConn=null;setGameStatus('CONECTANDO AO SERVIDOR…');
+  peer=new Peer(undefined,{debug:1,secure:true,host:'0.peerjs.com',port:443,path:'/'});
+  peer.on('open',()=>connectToBound());
+  peer.on('error',e=>{
+   console.error('LSVR PeerJS:',e);
+   if(e?.type==='peer-unavailable'&&peer?.open&&connectAttempt<7){connectAttempt++;setTimeout(connectToBound,700)}
+   else if(e?.type!=='peer-unavailable')setGameStatus('ERRO DE REDE: '+(e?.type||'PeerJS')+' • confira a internet');
+  });
+  peer.on('disconnected',()=>{setGameStatus('SERVIDOR DESCONECTADO • RECONECTANDO…');try{peer.reconnect()}catch(e){}});
+ }catch(e){setGameStatus('NÃO FOI POSSÍVEL CONECTAR: '+e.message)}
+};
+$('roomCode').addEventListener('input',()=>{$('roomCode').value=$('roomCode').value.replace(/\\D/g,'').slice(0,3)});
+$('calBtn').onclick=()=>{baseBody=null;smoothMove={x:0,z:0};$('camStatus').textContent='CALIBRANDO — FIQUE NA POSIÇÃO INICIAL';setTimeout(()=>$('camStatus').textContent=running?'RASTREAMENTO ATIVO':'AGUARDANDO CÂMERA',1800)};
 function tab(which){$('cameraPanel').classList.toggle('hidden',which!=='camera');$('vrPanel').classList.toggle('hidden',which!=='vr');$('tabCamera').classList.toggle('active',which==='camera');$('tabVr').classList.toggle('active',which==='vr')}
 $('tabCamera').onclick=()=>tab('camera');$('tabVr').onclick=()=>tab('vr');
 $('gyroBtn').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('Permissão negada')}window.addEventListener('deviceorientation',e=>{const x=Math.max(-18,Math.min(18,e.gamma||0)),y=Math.max(-18,Math.min(18,e.beta||0));document.querySelectorAll('.avatar').forEach(a=>a.style.transform='translate(calc(-50% + '+x+'px),calc(-50% + '+y+'px))')});$('gyroStatus').textContent='GIROSCÓPIO ATIVO'}catch(e){$('gyroStatus').textContent='GIROSCÓPIO INDISPONÍVEL';alert('Não foi possível ativar o giroscópio: '+e.message)}};
