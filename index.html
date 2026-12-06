@@ -15,7 +15,7 @@
 <section id="cameraPanel" class="panel">
 <div class="row"><h2 class="sectionTitle">Captura corporal</h2><span class="status" id="camStatus">AGUARDANDO CÂMERA</span></div>
 <div class="stage"><video id="video" playsinline muted></video><canvas id="draw"></canvas><div class="placeholder" id="placeholder"><div><strong>LSVR BODY TRACKING</strong>Posicione o celular de modo que seu corpo inteiro apareça.<br>Use boa iluminação e mantenha distância da câmera.</div></div></div>
-<div class="controls"><button class="primary" id="startBtn">INICIAR RASTREAMENTO</button><button id="stopBtn" disabled>PAUSAR</button><button id="calBtn">CALIBRAR POSIÇÃO</button></div><div class="card" style="margin-top:12px;background:#071321"><b style="color:#8ff7ff">CONEXÃO COM BOUND VR</b><p style="margin:8px 0;color:#9bb1c8;font-size:12px">Use o mesmo código no jogo e aqui. Depois de conectar, fique parado e toque em CALIBRAR. Seus passos laterais e para frente/trás deslocam o personagem no jogo.</p><div style="margin:10px 0 6px;color:#9bb1c8;font-size:12px">DIGITE A CHAVE DE 3 DÍGITOS MOSTRADA NO BOUND VR</div><div class="controls"><input id="roomCode" value="" maxlength="3" inputmode="numeric" pattern="[0-9]{3}" placeholder="CHAVE" style="flex:1;min-width:100px;background:#081321;color:#43e8ff;border:1px solid #24506d;border-radius:12px;padding:12px;text-align:center;font-size:28px;font-weight:900;letter-spacing:8px"><button class="primary" id="connectGame">CONECTAR AO BOUND</button></div><div id="gameLinkStatus" class="status" style="margin-top:8px">AGUARDANDO A CHAVE DO BOUND VR</div></div>
+<div class="controls"><button class="primary" id="startBtn">INICIAR RASTREAMENTO</button><button id="stopBtn" disabled>PAUSAR</button><button id="calBtn">CALIBRAR POSIÇÃO</button></div><div class="card" style="margin-top:12px;background:#071321"><b style="color:#8ff7ff">CONEXÃO COM BOUND VR</b><p style="margin:8px 0;color:#9bb1c8;font-size:12px">Use o mesmo código no jogo e aqui. Depois de conectar, fique parado e toque em CALIBRAR. Seus passos laterais e para frente/trás deslocam o personagem no jogo.</p><div style="margin:10px 0 6px;color:#9bb1c8;font-size:12px">DIGITE A CHAVE DE 4 DÍGITOS MOSTRADA NO BOUND VR</div><div class="controls"><input id="roomCode" value="" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="0000" style="flex:1;min-width:100px;background:#081321;color:#43e8ff;border:1px solid #24506d;border-radius:12px;padding:12px;text-align:center;font-size:28px;font-weight:900;letter-spacing:8px"><button class="primary" id="connectGame">CONECTAR AO BOUND</button></div><div id="gameLinkStatus" class="status" style="margin-top:8px">AGUARDANDO A CHAVE DO BOUND VR</div></div>
 <div class="stats"><div class="stat"><small>Corpo detectado</small><b id="detected">—</b></div><div class="stat"><small>Pontos visíveis</small><b id="points">0 / 33</b></div><div class="stat"><small>Taxa</small><b id="fps">—</b></div></div>
 <p class="note">O modelo identifica até 33 pontos corporais (rosto, ombros, braços, tronco, quadril, pernas e pés). Para rastrear o corpo inteiro, deixe cabeça e pés dentro do enquadramento. A câmera precisa de permissão e o site deve abrir por HTTPS.</p>
 </section>
@@ -141,11 +141,11 @@ function connectToBound(){
  if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
  if(gameConn){try{gameConn.close()}catch(e){}gameConn=null}
  const target='lsvr-game-'+roomCode;
- setGameStatus('LOCALIZANDO BOUND • CHAVE '+roomCode+' • TENTATIVA '+(connectAttempt+1));
+ setGameStatus('⭐ PROCURANDO BOUND • CHAVE '+roomCode+' • TENTATIVA '+(connectAttempt+1));
  const candidate=peer.connect(target,{reliable:true,serialization:'json'});
  gameConn=candidate;
  let opened=false;
- candidate.on('open',()=>{opened=true;if(connectTimer){clearTimeout(connectTimer);connectTimer=null}connectAttempt=0;setGameStatus('BOUND CONECTADO • AGORA INICIE O RASTREAMENTO',true)});
+ candidate.on('open',()=>{opened=true;if(connectTimer){clearTimeout(connectTimer);connectTimer=null}connectAttempt=0;setGameStatus('✓ BOUND CONECTADO COM SUCESSO! ⭐',true)});
  candidate.on('error',e=>{
   if(candidate!==gameConn)return;
   if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
@@ -165,9 +165,9 @@ function connectToBound(){
 }
 $('startBtn').onclick=start;$('stopBtn').onclick=stop;
 $('connectGame').onclick=()=>{
- const code=$('roomCode').value.replace(/\\D/g,'').slice(0,3);
+ const code=$('roomCode').value.replace(/\\D/g,'').slice(0,4);
  $('roomCode').value=code;
- if(!/^\\d{3}$/.test(code)){setGameStatus('DIGITE OS 3 NÚMEROS EXATAMENTE COMO APARECEM NO BOUND');return}
+ if(!/^\\d{4}$/.test(code)){setGameStatus('DIGITE OS 4 NÚMEROS EXATAMENTE COMO APARECEM NO BOUND');return}
  if(typeof Peer==='undefined'){setGameStatus('ERRO: PEERJS NÃO CARREGOU • ATUALIZE A PÁGINA');return}
  roomCode=code;connectAttempt=0;
  if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
@@ -184,7 +184,7 @@ $('connectGame').onclick=()=>{
   peer.on('disconnected',()=>{setGameStatus('SERVIDOR DESCONECTADO • RECONECTANDO…');try{peer.reconnect()}catch(e){}});
  }catch(e){setGameStatus('NÃO FOI POSSÍVEL CONECTAR: '+e.message)}
 };
-$('roomCode').addEventListener('input',()=>{$('roomCode').value=$('roomCode').value.replace(/\\D/g,'').slice(0,3)});
+$('roomCode').addEventListener('input',()=>{$('roomCode').value=$('roomCode').value.replace(/\\D/g,'').slice(0,4)});
 $('calBtn').onclick=()=>{baseBody=null;smoothMove={x:0,z:0};$('camStatus').textContent='CALIBRANDO — FIQUE NA POSIÇÃO INICIAL';setTimeout(()=>$('camStatus').textContent=running?'RASTREAMENTO ATIVO':'AGUARDANDO CÂMERA',1800)};
 function tab(which){$('cameraPanel').classList.toggle('hidden',which!=='camera');$('vrPanel').classList.toggle('hidden',which!=='vr');$('tabCamera').classList.toggle('active',which==='camera');$('tabVr').classList.toggle('active',which==='vr')}
 $('tabCamera').onclick=()=>tab('camera');$('tabVr').onclick=()=>tab('vr');
