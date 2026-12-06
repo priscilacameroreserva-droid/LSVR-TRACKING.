@@ -165,9 +165,9 @@ function connectToBound(){
 }
 $('startBtn').onclick=start;$('stopBtn').onclick=stop;
 $('connectGame').onclick=()=>{
- const code=$('roomCode').value.replace(/\\D/g,'').slice(0,4);
+ const code=$('roomCode').value.replace(/\D/g,'').slice(0,4);
  $('roomCode').value=code;
- if(!/^\\d{4}$/.test(code)){setGameStatus('DIGITE OS 4 NÚMEROS EXATAMENTE COMO APARECEM NO BOUND');return}
+ if(!/^\d{4}$/.test(code)){setGameStatus('DIGITE OS 4 NÚMEROS EXATAMENTE COMO APARECEM NO BOUND');return}
  if(typeof Peer==='undefined'){setGameStatus('ERRO: PEERJS NÃO CARREGOU • ATUALIZE A PÁGINA');return}
  roomCode=code;connectAttempt=0;
  if(connectTimer){clearTimeout(connectTimer);connectTimer=null}
@@ -184,7 +184,7 @@ $('connectGame').onclick=()=>{
   peer.on('disconnected',()=>{setGameStatus('SERVIDOR DESCONECTADO • RECONECTANDO…');try{peer.reconnect()}catch(e){}});
  }catch(e){setGameStatus('NÃO FOI POSSÍVEL CONECTAR: '+e.message)}
 };
-$('roomCode').addEventListener('input',()=>{const el=$('roomCode');el.value=el.value.replace(/\\D/g,'').slice(0,4);if(el.value.length===4){setGameStatus('⭐ CHAVE COMPLETA • CONECTANDO AUTOMATICAMENTE…');$('connectGame').click()}});
+$('roomCode').addEventListener('input',()=>{const el=$('roomCode');el.value=el.value.replace(/\D/g,'').slice(0,4);if(el.value.length===4){setGameStatus('⭐ CHAVE COMPLETA • CONECTANDO AUTOMATICAMENTE…');$('connectGame').click()}});
 $('calBtn').onclick=()=>{baseBody=null;smoothMove={x:0,z:0};$('camStatus').textContent='CALIBRANDO — FIQUE NA POSIÇÃO INICIAL';setTimeout(()=>$('camStatus').textContent=running?'RASTREAMENTO ATIVO':'AGUARDANDO CÂMERA',1800)};
 function tab(which){$('cameraPanel').classList.toggle('hidden',which!=='camera');$('vrPanel').classList.toggle('hidden',which!=='vr');$('tabCamera').classList.toggle('active',which==='camera');$('tabVr').classList.toggle('active',which==='vr')}
 $('tabCamera').onclick=()=>tab('camera');$('tabVr').onclick=()=>tab('vr');
