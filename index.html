@@ -50,7 +50,7 @@ async function start(){
   $('camStatus').textContent='SOLICITANDO CÂMERA…';
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Navegador sem acesso à câmera. Abra o site HTTPS no Chrome.');
   if(!stream){
-   try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}}})}
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}})}
    catch(firstError){console.warn('Tentando câmera com configuração simples',firstError);stream=await navigator.mediaDevices.getUserMedia({audio:false,video:true})}
   }
   video.srcObject=stream;
@@ -80,14 +80,28 @@ async function start(){
   alert('Não consegui iniciar: '+(e.message||String(e))+'\n\nConfira a permissão da câmera, feche outros aplicativos que usam a câmera e abra o site HTTPS no Chrome.');
  }
 }
+function updateAvatar(pose){
+ const ids={head:0,ls:11,rs:12,le:13,re:14,lw:15,rw:16,lh:23,rh:24,lk:25,rk:26,la:27,ra:28};
+ const visible=i=>(pose[i]?.visibility??0)>.18;
+ const usable=Object.values(ids).filter(visible).map(i=>pose[i]);
+ if(usable.length<5)return;
+ const minY=Math.min(...usable.map(p=>p.y)),maxY=Math.max(...usable.map(p=>p.y));
+ const span=Math.max(.18,maxY-minY);
+ const point=i=>{const p=pose[i];return p&&visible(i)?{x:Math.max(8,Math.min(192,(1-p.x)*200)),y:Math.max(12,Math.min(288,18+(p.y-minY)/span*264))}:null};
+ const pairs=[['head','ls'],['head','rs'],['ls','le'],['le','lw'],['rs','re'],['re','rw'],['ls','lh'],['rs','rh'],['lh','rh'],['lh','lk'],['lk','la'],['rh','rk'],['rk','ra']];
+ const map={};for(const [k,i] of Object.entries(ids))map[k]=point(i);
+ const markup=pairs.map(([a,b])=>map[a]&&map[b]?'<line x1="'+map[a].x+'" y1="'+map[a].y+'" x2="'+map[b].x+'" y2="'+map[b].y+'"/>':'').join('');
+ const dots=Object.entries(map).filter(([,p])=>p).map(([k,p])=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(k==='head'?10:5)+'"/>').join('');
+ document.querySelectorAll('.avatar svg').forEach(svg=>{svg.innerHTML='<g fill="none" stroke="#43e8ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">'+markup+'</g><g fill="#d9fcff">'+dots+'</g>'});
+}
 function loop(now){
  if(!running)return;
  if(video.readyState>=2){const result=landmarker.detectForVideo(video,now);ctx.clearRect(0,0,canvas.width,canvas.height);
- const pose=result.landmarks?.[0];if(pose){const w=canvas.width,h=canvas.height;const good=i=>(pose[i]?.visibility??0)>.25;
+ const pose=result.landmarks?.[0];if(pose){updateAvatar(pose);const w=canvas.width,h=canvas.height;const good=i=>(pose[i]?.visibility??0)>.25;
  ctx.lineWidth=Math.max(2,canvas.width/260);ctx.strokeStyle='#40eaff';ctx.shadowColor='#20cfff';ctx.shadowBlur=12;
  for(const [a,b] of links){if(good(a)&&good(b)){ctx.beginPath();ctx.moveTo((1-pose[a].x)*w,pose[a].y*h);ctx.lineTo((1-pose[b].x)*w,pose[b].y*h);ctx.stroke()}}
  ctx.shadowBlur=15;pose.forEach((p,i)=>{if(good(i)){ctx.beginPath();ctx.fillStyle=(i===0||[11,12,23,24,25,26,27,28].includes(i))?'#d9fcff':'#43e8ff';ctx.arc((1-p.x)*w,p.y*h,Math.max(3,w/150),0,Math.PI*2);ctx.fill()}});
- const count=pose.filter(p=>(p.visibility??0)>.25).length;const fullBody=[0,11,12,23,24,25,26,27,28].every(i=>(pose[i]?.visibility??0)>.55&&pose[i].x>.015&&pose[i].x<.985&&pose[i].y>.015&&pose[i].y<.985);$('detected').textContent=fullBody?'CORPO INTEIRO':'ENQUADRANDO';$('points').textContent=count+' / 33';$('camStatus').textContent=fullBody?'CORPO INTEIRO DETECTADO • RASTREAMENTO':'MOSTRE A CABEÇA E OS PÉS NA CÂMERA';const centerX=(pose[23].x+pose[24].x+pose[11].x+pose[12].x)/4,centerZ=(pose[23].z+pose[24].z+pose[11].z+pose[12].z)/4;if(fullBody&&!baseBody)baseBody={x:centerX,z:centerZ};const rawX=baseBody?Math.max(-2.8,Math.min(2.8,(baseBody.x-centerX)*5.5)):0,rawZ=baseBody?Math.max(-2.8,Math.min(2.8,(baseBody.z-centerZ)*7.0)):0;smoothMove.x+=(rawX-smoothMove.x)*.22;smoothMove.z+=(rawZ-smoothMove.z)*.22;if(gameConn?.open&&fullBody){const pt=i=>({x:pose[i].x,y:pose[i].y,z:pose[i].z,visibility:pose[i].visibility??1});gameConn.send({type:'pose',timestamp:Date.now(),locomotion:{x:smoothMove.x,z:smoothMove.z},pose:{nose:pt(0),leftShoulder:pt(11),rightShoulder:pt(12),leftElbow:pt(13),rightElbow:pt(14),leftWrist:pt(15),rightWrist:pt(16),leftHip:pt(23),rightHip:pt(24),leftKnee:pt(25),rightKnee:pt(26),leftAnkle:pt(27),rightAnkle:pt(28)}});$('gameLinkStatus').textContent='BOUND CONECTADO • CORPO INTEIRO ENVIADO';}
+ const count=pose.filter(p=>(p.visibility??0)>.25).length;const fullBody=[0,11,12,23,24,25,26,27,28].every(i=>(pose[i]?.visibility??0)>.55&&pose[i].x>.015&&pose[i].x<.985&&pose[i].y>.015&&pose[i].y<.985);$('detected').textContent=fullBody?'CORPO INTEIRO':'ENQUADRANDO';$('points').textContent=count+' / 33';$('camStatus').textContent=fullBody?'CORPO INTEIRO DETECTADO • RASTREAMENTO':'MOSTRE A CABEÇA E OS PÉS NA CÂMERA';const centerX=(pose[23].x+pose[24].x+pose[11].x+pose[12].x)/4,centerZ=(pose[23].z+pose[24].z+pose[11].z+pose[12].z)/4;if(fullBody&&!baseBody)baseBody={x:centerX,z:centerZ};const rawX=baseBody?Math.max(-2.8,Math.min(2.8,(baseBody.x-centerX)*5.5)):0,rawZ=baseBody?Math.max(-2.8,Math.min(2.8,(baseBody.z-centerZ)*7.0)):0;smoothMove.x+=(rawX-smoothMove.x)*.22;smoothMove.z+=(rawZ-smoothMove.z)*.22;if(gameConn?.open){const pt=i=>({x:pose[i].x,y:pose[i].y,z:pose[i].z,visibility:pose[i].visibility??1});gameConn.send({type:'pose',timestamp:Date.now(),locomotion:{x:smoothMove.x,z:smoothMove.z},tracking:{fullBody,visiblePoints:count},pose:{nose:pt(0),leftShoulder:pt(11),rightShoulder:pt(12),leftElbow:pt(13),rightElbow:pt(14),leftWrist:pt(15),rightWrist:pt(16),leftHip:pt(23),rightHip:pt(24),leftKnee:pt(25),rightKnee:pt(26),leftAnkle:pt(27),rightAnkle:pt(28)}});$('gameLinkStatus').textContent='BOUND CONECTADO • CORPO INTEIRO ENVIADO';}
  }else{$('detected').textContent='NÃO';$('points').textContent='0 / 33';$('camStatus').textContent='CORPO NÃO DETECTADO • AJUSTE A CÂMERA'}
  frames++;if(now-fpsTime>1000){$('fps').textContent=Math.round(frames*1000/(now-fpsTime))+' FPS';frames=0;fpsTime=now}
  }
