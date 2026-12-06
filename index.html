@@ -184,7 +184,7 @@ $('connectGame').onclick=()=>{
   peer.on('disconnected',()=>{setGameStatus('SERVIDOR DESCONECTADO • RECONECTANDO…');try{peer.reconnect()}catch(e){}});
  }catch(e){setGameStatus('NÃO FOI POSSÍVEL CONECTAR: '+e.message)}
 };
-$('roomCode').addEventListener('input',()=>{$('roomCode').value=$('roomCode').value.replace(/\\D/g,'').slice(0,4)});
+$('roomCode').addEventListener('input',()=>{const el=$('roomCode');el.value=el.value.replace(/\\D/g,'').slice(0,4);if(el.value.length===4){setGameStatus('⭐ CHAVE COMPLETA • CONECTANDO AUTOMATICAMENTE…');$('connectGame').click()}});
 $('calBtn').onclick=()=>{baseBody=null;smoothMove={x:0,z:0};$('camStatus').textContent='CALIBRANDO — FIQUE NA POSIÇÃO INICIAL';setTimeout(()=>$('camStatus').textContent=running?'RASTREAMENTO ATIVO':'AGUARDANDO CÂMERA',1800)};
 function tab(which){$('cameraPanel').classList.toggle('hidden',which!=='camera');$('vrPanel').classList.toggle('hidden',which!=='vr');$('tabCamera').classList.toggle('active',which==='camera');$('tabVr').classList.toggle('active',which==='vr')}
 $('tabCamera').onclick=()=>tab('camera');$('tabVr').onclick=()=>tab('vr');
